@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COUNTER-PROTOCOL: ZOMBIE OUTBREAK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;500;700&family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============ RESET & BASE ============ */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #05070a;
+      color: #e2e8f0;
+      font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* ============ CANVAS ============ */
+    #canvas-container {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 0;
+    }
+
+    /* ============ FULLSCREEN OVERLAY ============ */
+    .overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(5, 7, 10, 0.92);
+    }
+    /* Intro is more transparent so helicopter shows through */
+    .overlay.intro-transparent {
+      background: rgba(5, 7, 10, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    /* ============ INTRO ============ */
+    .intro-box { text-align: center; }
+    .intro-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: 6px; color: #00f0ff;
+      text-transform: uppercase; margin-bottom: 10px;
+    }
+    .intro-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 52px; font-weight: 900; color: #fff;
+      letter-spacing: 6px; line-height: 1;
+      text-shadow: 0 0 60px rgba(0,240,255,0.25);
+    }
+    .intro-title2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 20px; font-weight: 600; color: #ef4444;
+      letter-spacing: 10px; margin-top: 4px;
+    }
+    .intro-status {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin-top: 28px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: #f59e0b; letter-spacing: 2px;
+    }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid #f59e0b; border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .btn-big {
+      display: inline-block; margin-top: 24px;
+      padding: 14px 44px;
+      background: #ef4444; color: #fff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px; font-weight: 800; letter-spacing: 3px;
+      border: none; border-radius: 8px; cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 0 30px rgba(239,68,68,0.3);
+      transition: all 0.15s;
+    }
+    .btn-big:hover { background: #dc2626; transform: translateY(-2px); box-shadow: 0 0 50px rgba(239,68,68,0.5); }
+
+    /* ============ BRIEFING ============ */
+    .brief-card {
+      max-width: 500px; width: 90%;
+      background: #0c1018;
+      border: 1px solid rgba(0,240,255,0.12);
+      border-radius: 14px; padding: 36px; text-align: center;
+    }
+    .brief-badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; letter-spacing: 3px; color: #00f0ff;
+      background: rgba(0,240,255,0.06);
+      border: 1px solid rgba(0,240,255,0.18);
+      padding: 4px 14px; border-radius: 20px; margin-bottom: 14px;
+    }
+    .brief-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 24px; font-weight: 900; color: #fff;
+      letter-spacing: 2px; margin-bottom: 10px;
+    }
+    .brief-desc {
+      font-size: 13px; color: #94a3b8; line-height: 1.6; margin-bottom: 18px;
+    }
+    .brief-rules {
+      text-align: left;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: #cbd5e1;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 8px; padding: 14px 18px;
+      line-height: 2; margin-bottom: 22px;
+    }
+    .hl { color: #f59e0b; font-weight: 700; }
+    .btn-go {
+      padding: 12px 36px;
+      background: #00f0ff; color: #000;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px; font-weight: 800; letter-spacing: 2px;
+      border: none; border-radius: 8px; cursor: pointer;
+      text-transform: uppercase; transition: all 0.15s;
+    }
+    .btn-go:hover { background: #22d3ee; transform: translateY(-2px); }
+
+    /* ============ HUD ============ */
+    #hud {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 20; pointer-events: none;
+      display: flex; flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 24px;
+    }
+    .hud-top { text-align: center; }
+    .hud-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; letter-spacing: 4px; color: #00f0ff; opacity: 0.6;
+      text-transform: uppercase;
+    }
+    .hud-obj {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px; font-weight: 700; color: #f59e0b;
+      letter-spacing: 1px; margin-top: 3px;
+      text-shadow: 0 0 15px rgba(245,158,11,0.4);
+    }
+    .hud-mid {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+    }
+    /* Crosshair */
+    .xhair { position: relative; width: 24px; height: 24px; }
+    .xhair-dot {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      width: 4px; height: 4px; background: #ef4444; border-radius: 50%;
+    }
+    .xhair-h {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 12px; height: 2px; background: rgba(239,68,68,0.8);
+    }
+    .xhair-h.l { right: 100%; margin-right: 3px; }
+    .xhair-h.r { left: 100%; margin-left: 3px; }
+    .xhair-v {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      width: 2px; height: 12px; background: rgba(239,68,68,0.8);
+    }
+    .xhair-v.t { bottom: 100%; margin-bottom: 3px; }
+    .xhair-v.b { top: 100%; margin-top: 3px; }
+
+    .hud-bot {
+      display: flex; justify-content: center; gap: 32px;
+    }
+    .hud-s {
+      text-align: center;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px; padding: 6px 18px;
+    }
+    .hud-s-lbl {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px; letter-spacing: 2px; color: #64748b;
+      text-transform: uppercase;
+    }
+    .hud-s-val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 16px; font-weight: 800; color: #fff;
+    }
+
+    /* ============ RADAR MODAL ============ */
+    .radar-card {
+      max-width: 620px; width: 90%;
+      background: #0c1018;
+      border: 2px solid #f59e0b;
+      border-radius: 14px; padding: 24px; text-align: center;
+    }
+    .radar-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .radar-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px; font-weight: 700; color: #00f0ff; letter-spacing: 2px;
+    }
+    .radar-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: #f59e0b;
+      background: rgba(245,158,11,0.1);
+      border: 1px solid rgba(245,158,11,0.3);
+      padding: 3px 10px; border-radius: 14px;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    #canvas-radar {
+      width: 100%; border: 1px solid rgba(0,240,255,0.12);
+      border-radius: 6px; background: #07090f;
+    }
+    .radar-hint {
+      font-size: 12px; color: #94a3b8; margin-top: 10px;
+    }
+    .radar-hint .amber { color: #f59e0b; font-weight: 700; }
+
+    /* ============ DEBRIEF ============ */
+    .deb-card {
+      max-width: 680px; width: 90%; max-height: 88vh;
+      overflow-y: auto;
+      background: #0c1018;
+      border: 1px solid rgba(0,240,255,0.12);
+      border-radius: 14px; padding: 28px;
+    }
+    .deb-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding-bottom: 14px; margin-bottom: 18px;
+    }
+    .deb-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px; font-weight: 800; color: #00f0ff; letter-spacing: 2px;
+    }
+    .deb-rank {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px; font-weight: 800; color: #f59e0b;
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.25);
+      padding: 5px 14px; border-radius: 16px;
+    }
+    .deb-tabs { display: flex; gap: 4px; margin-bottom: 18px; }
+    .dtab {
+      flex: 1; padding: 9px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; letter-spacing: 1px;
+      background: transparent; color: #64748b;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 6px; cursor: pointer; transition: all 0.15s;
+    }
+    .dtab.active { color: #00f0ff; border-color: #00f0ff; background: rgba(0,240,255,0.04); }
+
+    .mg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .mbox {
+      background: rgba(0,0,0,0.4); border-radius: 10px; padding: 18px; text-align: center;
+    }
+    .mbox.grn { border: 1px solid rgba(16,185,129,0.3); }
+    .mbox.cyn { border: 1px solid rgba(0,240,255,0.2); }
+    .mbox.amb { border: 1px solid rgba(245,158,11,0.3); }
+    .mbox.pur { border: 1px solid rgba(168,85,247,0.3); }
+    .mbox-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px; letter-spacing: 2px; color: #64748b;
+      text-transform: uppercase; margin-bottom: 4px;
+    }
+    .mbox-val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 26px; font-weight: 900; color: #fff;
+    }
+
+    .ng { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .nsec {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 8px; padding: 12px;
+    }
+    .nsec h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px; letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase;
+    }
+    .nsec h4.c { color: #00f0ff; }
+    .nsec h4.g { color: #10b981; }
+    .nsec h4.p { color: #a855f7; }
+    .nrow {
+      display: flex; justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; padding: 3px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .nrow span:first-child { color: #64748b; }
+    .nrow span:last-child { color: #fff; font-weight: 700; }
+
+    .json-box {
+      background: #000; border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px; padding: 10px; margin-bottom: 16px;
+    }
+    .json-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #64748b;
+      margin-bottom: 6px;
+    }
+    .btn-exp {
+      padding: 3px 10px;
+      font-family: 'JetBrains Mono', monospace; font-size: 9px;
+      background: rgba(0,240,255,0.08); color: #00f0ff;
+      border: 1px solid rgba(0,240,255,0.2);
+      border-radius: 4px; cursor: pointer;
+    }
+    .json-pre {
+      font-family: 'JetBrains Mono', monospace; font-size: 9px;
+      color: #10b981; max-height: 140px; overflow: auto;
+      white-space: pre-wrap; line-height: 1.5;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- ========== SCREEN: INTRO ========== -->
+  <div id="scr-intro" class="overlay intro-transparent">
+    <div class="intro-box">
+      <div class="intro-sub">COGSCREEN DEFENSE SYSTEMS //</div>
+      <h1 class="intro-title">COUNTER-PROTOCOL</h1>
+      <h2 class="intro-title2">ZOMBIE OUTBREAK</h2>
+      <div class="intro-status">
+        <div class="spinner"></div>
+        <span id="intro-status">DEPLOYING HELICOPTER...</span>
+      </div>
+      <button id="btn-deploy" class="btn-big">DEPLOY INTO ZONE →</button>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: BRIEFING ========== -->
+  <div id="scr-brief" class="overlay hidden">
+    <div class="brief-card">
+      <div class="brief-badge" id="br-badge">MISSION 1 OF 3</div>
+      <h2 class="brief-title" id="br-title">SUPPLY CACHE RECON</h2>
+      <p class="brief-desc" id="br-desc">Loading...</p>
+      <div class="brief-rules" id="br-rules"></div>
+      <button id="btn-go" class="btn-go">BEGIN MISSION →</button>
+    </div>
+  </div>
+
+  <!-- ========== HUD ========== -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-tag" id="h-tag">MISSION 1</div>
+      <div class="hud-obj" id="h-obj">Get ready...</div>
+    </div>
+    <div class="hud-mid">
+      <div class="xhair">
+        <div class="xhair-dot"></div>
+        <div class="xhair-h l"></div>
+        <div class="xhair-h r"></div>
+        <div class="xhair-v t"></div>
+        <div class="xhair-v b"></div>
+      </div>
+    </div>
+    <div class="hud-bot">
+      <div class="hud-s"><span class="hud-s-lbl">HP</span><span class="hud-s-val" id="h-hp">100</span></div>
+      <div class="hud-s"><span class="hud-s-lbl">AMMO</span><span class="hud-s-val">30/∞</span></div>
+      <div class="hud-s"><span class="hud-s-lbl">PROGRESS</span><span class="hud-s-val" id="h-prog">0/4</span></div>
+    </div>
+  </div>
+
+  <!-- ========== RADAR FLASH ========== -->
+  <div id="scr-radar" class="overlay hidden">
+    <div class="radar-card">
+      <div class="radar-head">
+        <div class="radar-title">TACTICAL RADAR — MEMORIZE CRATES</div>
+        <span class="radar-badge">FADING: <span id="radar-t">3</span>s</span>
+      </div>
+      <canvas id="canvas-radar" width="600" height="280"></canvas>
+      <p class="radar-hint">Remember the crates highlighted in <span class="amber">AMBER</span>!</p>
+    </div>
+  </div>
+
+  <!-- ========== DEBRIEF ========== -->
+  <div id="scr-debrief" class="overlay hidden">
+    <div class="deb-card">
+      <div class="deb-head">
+        <div class="deb-title">MISSION COMPLETE</div>
+        <span class="deb-rank" id="d-rank">S+ TIER</span>
+      </div>
+      <div class="deb-tabs">
+        <button class="dtab active" id="tab-cas">GAMEPLAY SUMMARY</button>
+        <button class="dtab" id="tab-neu">NEURAL METRICS</button>
+      </div>
+      <div id="v-cas">
+        <div class="mg">
+          <div class="mbox grn"><div class="mbox-lbl">Accuracy</div><div class="mbox-val" id="d-acc">95%</div></div>
+          <div class="mbox cyn"><div class="mbox-lbl">Time</div><div class="mbox-val" id="d-time">38s</div></div>
+          <div class="mbox amb"><div class="mbox-lbl">Memory (K)</div><div class="mbox-val" id="d-k">4.85</div></div>
+          <div class="mbox pur"><div class="mbox-lbl">Composite</div><div class="mbox-val" id="d-comp">88</div></div>
+        </div>
+      </div>
+      <div id="v-neu" class="hidden">
+        <div class="ng">
+          <div class="nsec"><h4 class="c">ATTENTION (ANT)</h4>
+            <div class="nrow"><span>Alerting</span><span id="d-al">0ms</span></div>
+            <div class="nrow"><span>Orienting</span><span id="d-or">0ms</span></div>
+            <div class="nrow"><span>Exec Conflict</span><span id="d-ex">0ms</span></div>
+          </div>
+          <div class="nsec"><h4 class="g">WORKING MEMORY</h4>
+            <div class="nrow"><span>K Pure</span><span id="d-kp">0</span></div>
+            <div class="nrow"><span>K Distractor</span><span id="d-kd">0</span></div>
+            <div class="nrow"><span>α Cost</span><span id="d-a">100%</span></div>
+          </div>
+          <div class="nsec"><h4 class="p">SPEED</h4>
+            <div class="nrow"><span>Mean RT</span><span id="d-rt">0ms</span></div>
+            <div class="nrow"><span>Accuracy</span><span id="d-ac2">0%</span></div>
+            <div class="nrow"><span>Composite</span><span id="d-c2">0</span></div>
+          </div>
+        </div>
+        <div class="json-box">
+          <div class="json-head"><span>JSON PAYLOAD</span><button class="btn-exp" id="btn-exp">EXPORT</button></div>
+          <pre class="json-pre" id="json-out"></pre>
+        </div>
+      </div>
+      <div style="margin-top:18px;text-align:center;">
+        <button class="btn-big" id="btn-redo">RE-DEPLOY →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
